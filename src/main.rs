@@ -5,6 +5,10 @@ mod app;
 mod desktop;
 #[cfg(any(windows, test))]
 mod flow;
+#[cfg(any(windows, test))]
+mod program;
+#[cfg(any(windows, test))]
+mod schedule;
 use serde::{Deserialize, Serialize};
 use std::{env, fs, process::ExitCode};
 

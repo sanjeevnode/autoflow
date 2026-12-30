@@ -8,6 +8,19 @@ pub enum Action {
     Wait,
     SaveAs,
     VerifyFile,
+    Repeat,
+    IfPresent,
+    IfText,
+    Else,
+    End,
+    Navigate,
+    Click,
+    Type,
+    Select,
+    Press,
+    ExpectText,
+    Download,
+    SwitchTab,
 }
 #[derive(Clone, Serialize, Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
@@ -26,6 +39,18 @@ pub struct Flow {
     pub version: u8,
     pub name: String,
     pub steps: Vec<Step>,
+}
+impl Step {
+    pub fn web(&self) -> bool {
+        self.target.executable == "browser:edge"
+    }
+    fn keeps_value(&self) -> bool {
+        !self.prompt
+            || matches!(
+                self.action,
+                Action::Repeat | Action::Navigate | Action::Press | Action::SwitchTab
+            )
+    }
 }
 impl Flow {
     pub fn validate(&self, execute: bool) -> Result<()> {
@@ -48,8 +73,33 @@ impl Flow {
             if s.value.contains('\0') || s.value.len() > 65536 {
                 return Err("Invalid input".into());
             }
-            if matches!(s.action, Action::Fill | Action::VerifyFile)
-                && (execute || !s.prompt)
+            use Action::*;
+            if !matches!(s.action, Wait | Repeat | IfPresent | IfText | Else | End)
+                && matches!(
+                    s.action,
+                    Navigate | Click | Type | Select | Press | ExpectText | Download | SwitchTab
+                ) != s.web()
+            {
+                return Err("Wrong action for application".into());
+            }
+            if s.web()
+                && !matches!(s.action, Navigate | Repeat | Else | End | SwitchTab)
+                && s.target.automation_id.trim().is_empty()
+            {
+                return Err("Add a CSS selector".into());
+            }
+            if matches!(
+                s.action,
+                Fill | VerifyFile
+                    | Repeat
+                    | Navigate
+                    | Type
+                    | Select
+                    | Press
+                    | ExpectText
+                    | IfText
+                    | SwitchTab
+            ) && (execute || s.keeps_value())
                 && s.value.is_empty()
             {
                 return Err("Provide all required values".into());
@@ -71,12 +121,14 @@ impl Flow {
                 }
             }
         }
+        crate::program::compile(self)?;
         Ok(())
     }
 }
 pub fn init(c: &Connection) -> Result<()> {
     c.execute_batch("CREATE TABLE IF NOT EXISTS flows(id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS runs(id INTEGER PRIMARY KEY, stamp TEXT DEFAULT(datetime('now','localtime')), outcome TEXT NOT NULL);")?;
+    crate::schedule::init(c)?;
     Ok(())
 }
 pub fn library(c: &Connection, op: &str, id: i64, flow: Option<Flow>) -> Result<Value> {
@@ -84,7 +136,7 @@ pub fn library(c: &Connection, op: &str, id: i64, flow: Option<Flow>) -> Result<
         "save" => {
             let mut f = flow.ok_or("Missing workflow")?;
             for s in &mut f.steps {
-                if s.prompt || !matches!(s.action, Action::Fill | Action::VerifyFile) {
+                if !s.keeps_value() {
                     s.value.clear()
                 }
             }
@@ -127,9 +179,9 @@ pub fn library(c: &Connection, op: &str, id: i64, flow: Option<Flow>) -> Result<
     }
 }
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
-    pub(super) fn demo() -> Flow {
+    pub(crate) fn demo() -> Flow {
         Flow {
             version: 1,
             name: "Demo".into(),

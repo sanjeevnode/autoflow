@@ -13,6 +13,21 @@ if ($LASTEXITCODE -ne 0) { throw 'Runtime expansion failed' }
 Rename-Item (Join-Path $stage 'Microsoft.WebView2.FixedVersionRuntime.159.0.4402.78.x64') runtime
 Copy-Item target/release/autoflow.exe (Join-Path $stage 'AutoFlow.exe')
 Copy-Item LICENSE,README.md $stage
+$worker = Join-Path $stage 'browser'
+New-Item -Type Directory (Join-Path $worker 'node_modules') -Force | Out-Null
+Copy-Item browser/worker.cjs $worker
+$node = (Get-Command node.exe).Source
+Copy-Item $node $worker
+$license = Join-Path (Split-Path $node) 'LICENSE'
+if (Test-Path $license) {
+    Copy-Item $license (Join-Path $worker 'LICENSE-node.txt')
+} else {
+    $nodeVersion = node -p process.version
+    curl.exe --fail --location --retry 3 "https://raw.githubusercontent.com/nodejs/node/$nodeVersion/LICENSE" -o (Join-Path $worker 'LICENSE-node.txt')
+    if ($LASTEXITCODE -ne 0) { throw 'Missing Node license' }
+}
+Copy-Item node_modules/playwright-core (Join-Path $worker 'node_modules') -Recurse
+
 Set-Content (Join-Path $stage 'portable.txt') 'AutoFlow for Windows x64. Extract together with runtime/. Keep data/ private.'
 # Create the archive before the first launch so it cannot include a profile or database.
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -20,6 +35,9 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 Set-Content "$zip.sha256" "$((Get-FileHash $zip).Hash.ToLower())  $zip" -Encoding ascii
 $check = Join-Path $env:RUNNER_TEMP 'Extracted AutoFlow'
 [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $pwd $zip),$check)
+$env:PORTABLE_WORKER = Join-Path $check 'browser/worker.cjs'
+& (Join-Path $check 'browser/node.exe') tests/browser.cjs
+if ($LASTEXITCODE -ne 0) { throw 'Packaged Edge test failed' }
 foreach ($i in 1,2) {
     $p = Start-Process (Join-Path $check 'AutoFlow.exe') -PassThru
     try {
