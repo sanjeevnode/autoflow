@@ -1,0 +1,33 @@
+# Run in Windows PowerShell on an interactive Windows desktop.
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName PresentationFramework
+[xml]$markup = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Title="AutoFlow inspection fixture" Width="520" Height="340"
+        MinHeight="300" MinWidth="380" Background="#F0F4F8">
+  <DockPanel Margin="24">
+    <TextBlock DockPanel.Dock="Top" FontSize="22" Margin="0,0,0,14">Inspection fixture</TextBlock>
+    <StackPanel DockPanel.Dock="Bottom">
+      <CheckBox Name="Duplicate" Margin="0,8">Show duplicate Save button</CheckBox>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button Name="Extra" AutomationProperties.AutomationId="SaveFile"
+                Visibility="Collapsed" Width="100" Height="34" Margin="8,0">Save</Button>
+        <Button Name="Save" AutomationProperties.AutomationId="SaveFile"
+                Width="100" Height="34">Save</Button>
+      </StackPanel>
+    </StackPanel>
+    <StackPanel>
+      <TextBlock>File name</TextBlock>
+      <TextBox AutomationProperties.AutomationId="FileName" Text="example.txt" Margin="0,4,0,10"/>
+      <TextBlock>Protected input (excluded)</TextBlock>
+      <PasswordBox AutomationProperties.AutomationId="Protected" Margin="0,4"/>
+    </StackPanel>
+  </DockPanel>
+</Window>
+'@
+$window = [Windows.Markup.XamlReader]::Load([System.Xml.XmlNodeReader]::new($markup))
+$extra = $window.FindName('Extra')
+$duplicate = $window.FindName('Duplicate')
+$duplicate.Add_Checked({ $extra.Visibility = 'Visible' })
+$duplicate.Add_Unchecked({ $extra.Visibility = 'Collapsed' })
+$null = $window.ShowDialog()
