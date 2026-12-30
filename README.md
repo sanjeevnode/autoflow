@@ -39,6 +39,6 @@ The inspector supports buttons, checkboxes, radio buttons, menu items and identi
 
 ## Verification
 
-Run `cargo test --locked` for the portable matching tests. On a Windows desktop run the fixture above, then try a blank Notepad window and its Save As dialog. Inspect the editor, file name field and Save button individually. Record unsupported controls as failures. A successful build alone cannot verify desktop behaviour.
+Run `cargo test --locked` for the portable matching tests. On Windows this also opens a temporary WPF fixture and checks the live Save and filename controls before and after moving and resizing the test window. On a Windows desktop run the fixture above, then try a blank Notepad window and its Save As dialog. Inspect the editor, file name field and Save button individually. Record unsupported controls as failures. A successful build alone cannot verify desktop behaviour.
 
 MIT licensed. See [LICENSE](LICENSE).

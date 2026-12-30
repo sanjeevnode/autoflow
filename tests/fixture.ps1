@@ -30,4 +30,11 @@ $extra = $window.FindName('Extra')
 $duplicate = $window.FindName('Duplicate')
 $duplicate.Add_Checked({ $extra.Visibility = 'Visible' })
 $duplicate.Add_Unchecked({ $extra.Visibility = 'Collapsed' })
+if ($env:AUTOFLOW_FIXTURE_TEST -eq "1") {
+    $window.Left = 10
+    $window.Top = 10
+    $window.Add_ContentRendered({
+        [Console]::WriteLine(([Windows.Interop.WindowInteropHelper]::new($window)).Handle.ToInt64())
+    })
+}
 $null = $window.ShowDialog()
