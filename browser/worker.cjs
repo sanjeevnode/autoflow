@@ -49,10 +49,21 @@ async function create(
       if (!Number.isInteger(n) || n < 1)
         throw new Stop("Enter a tab number starting at 1");
       const end = Date.now() + ms;
-      while (!ctx.pages()[n - 1] && Date.now() < end)
+      // Edge may open an internal Downloads tab. Only count real HTTP(S) pages.
+      const webTab = () =>
+        ctx.pages().filter((p) => /^https?:/i.test(p.url()))[n - 1];
+      while (!webTab() && Date.now() < end)
         await new Promise((r) => setTimeout(r, 100));
-      page = ctx.pages()[n - 1];
-      if (!page) throw new Stop("Tab was not opened");
+      page = webTab();
+      if (!page)
+        throw new Stop(
+          "Web tab was not opened (" +
+            ctx
+              .pages()
+              .map((p) => new URL(p.url()).protocol)
+              .join(", ") +
+            ")",
+        );
       // Edge exposes a new tab while its document is still about:blank.
       await page.waitForURL(/^https?:/i, {
         waitUntil: "domcontentloaded",
