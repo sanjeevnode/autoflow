@@ -18,7 +18,7 @@ Add-Type -AssemblyName PresentationFramework
     </StackPanel>
     <StackPanel>
       <TextBlock>File name</TextBlock>
-      <TextBox AutomationProperties.AutomationId="FileName" Text="example.txt" Margin="0,4,0,10"/>
+      <TextBox Name="FileName" AutomationProperties.AutomationId="FileName" Text="example.txt" Margin="0,4,0,10"/>
       <TextBlock>Protected input (excluded)</TextBlock>
       <PasswordBox AutomationProperties.AutomationId="Protected" Margin="0,4"/>
     </StackPanel>
@@ -33,6 +33,13 @@ $actions.Children.Remove($extra)
 $duplicate.Add_Checked({ $actions.Children.Insert(0, $extra) })
 $duplicate.Add_Unchecked({ $actions.Children.Remove($extra) })
 if ($env:AUTOFLOW_FIXTURE_TEST -eq "1") {
+    $edit = $window.FindName("FileName")
+    $window.FindName("Save").Add_Click({
+        if ($edit.Text -match '^trial-[0-9]+$') {
+            $file = Join-Path $env:AUTOFLOW_TEST_DIR ($edit.Text + '.txt')
+            [System.IO.File]::WriteAllText($file, $edit.Text)
+        }
+    })
     $window.Left = 10
     $window.Top = 10
     $window.Add_ContentRendered({

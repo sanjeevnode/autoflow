@@ -1,44 +1,29 @@
 # AutoFlow
 
-Windows 11 x64 · Rust · Offline desktop automation in development
+An offline Windows 11 x64 desktop recorder for standard Windows UI Automation controls. This is a release candidate. Use disposable test data while evaluating it.
 
-This first build is a **read-only control inspector**. It saves a description of one control and finds its current screen rectangle again after the window moves. Recording and playback are still planned. There are no input hooks, screenshots or network requests in this build.
+## Run
 
-## Try the inspector
+Extract the complete portable ZIP to a writable local folder. Open AutoFlow.exe. Keep runtime/ beside the executable. The app creates data/ for its local database and WebView profile. Close AutoFlow before moving the folder or copying data/ to an updated build.
 
-Build with Rust 1.89 and MSVC build tools using `cargo build --release --locked`, or extract the Windows inspector artifact from a successful GitHub Actions run. Run these commands from the project or extracted folder.
+1. Open a test app. Select **Start recording** in AutoFlow and switch to the target during the four-second countdown.
+2. Click an editable field and a button. Use F8 while pointing at a control to record it without pressing it. For transient controls, prefer F8. F9 pauses or resumes. F10 finishes. Esc interrupts a session. Return to AutoFlow to review.
+3. Enter the field text in the editor. AutoFlow does not capture the characters you type. Leave the plain-text storage box unchecked to supply a new value each time. Check every action and remove any unnecessary steps. Give the workflow a name and save.
+4. Select **Run**, review the actions, then switch to the correct window during the countdown. AutoFlow selects the foreground window at the end of the countdown. Repeat after moving or resizing that window.
 
-1. In Windows PowerShell, open the sample window with `powershell -STA -File .\tests\fixture.ps1`. The Save button does nothing.
-2. In another PowerShell window run the commands below one at a time. During each four-second countdown, switch back to the sample window. For inspect, hover over Save without clicking it.
+Use tests/fixture.ps1 with Windows PowerShell in STA mode for a harmless sample form. Its Save button only writes files during the automated test.
 
-```powershell
-$exe = ".\target\release\autoflow.exe"
-& $exe inspect save.json
-# Move and resize the fixture, then switch back to this terminal.
-& $exe find save.json
-```
+## Limits
 
-Expect the same target and a different rectangle. Select **Show duplicate Save button** and repeat find. Both buttons have the same identifier and name. Expect an ambiguity error and exit code 1. Hide the duplicate and retry. Close and reopen the fixture to check that saved selectors survive a process restart.
+- One foreground application and its same-process owned dialogs. Different windows of one class can expose identical controls. Verify the intended window before replay.
+- Supports identifiable buttons and menu items with Invoke, fields with writable Value, a Ctrl+Shift+S shortcut, waiting for a target and checking for a newly created local file. Verify file checks existence. The application does not prove the business outcome of a button click. Use an explicit checkpoint.
+- The recorder samples clicks and the supported shortcut. Very brief clicks, disappearing controls, custom canvases, browser pages and some rich text editors may be missed or unsupported. Review every step. No unattended execution, arbitrary commands or image matching.
+- An error stops dispatch. Check the application before retrying a step. An operation already sent cannot be undone. A stalled UI Automation provider may delay the return to the editor.
+- Storage is local and unencrypted. Button labels, executable paths and explicitly saved text can be private. Keep data/ private. Never use passwords, OTPs, financial actions or destructive workflows.
+- The Windows build includes a fixed Microsoft WebView2 runtime. Update it with the application. No installation, account, Python, Node or network is required at runtime.
 
-## Commands
+## Development
 
-| Command | Result |
-| --- | --- |
-| inspect [new-file.json] | Prints the unique control under the pointer. Optionally writes its selector to a new file. Existing files are never overwritten. |
-| find file.json | Resolves that selector in the foreground window. Never clicks. |
-| scan | Prints supported controls in the foreground window as a JSON array. |
-| match file.json list.json | Tests a selector against saved scan output on any operating system. Save JSON as UTF-8 without a BOM. |
+Use Rust 1.101 MSVC, Windows build tools and Node 22. Run npm ci, npm run build, cargo test --locked and cargo build --locked --release --features gui. The default Rust build is the console inspector. Use inspect, find, scan or match with --help for syntax. The Windows tests open a temporary WPF window and verify file writes using synthetic values only.
 
-Diagnostics go to stderr. A successful lookup returns JSON on stdout with a rectangle ordered left, top, right, bottom. Missing, ambiguous, offscreen or disabled matches stop with a nonzero exit code.
-
-## Limits and privacy
-
-The user selects the foreground window. AutoFlow checks executable path, window class, control type, automation ID and label. Two windows of the same class in one application may match the same selector. Verify which window is active. Names and IDs can change across versions or languages.
-
-The inspector supports buttons, checkboxes, radio buttons, menu items and identifiable edit/document controls. It skips protected controls and omits edit/document labels. It never requests text values. Paths, automation IDs and button labels may contain private information. Use test data and keep generated JSON private. Complex windows or unresponsive UI Automation providers can slow or block inspection. Ctrl+C cancels the command.
-
-## Verification
-
-Run `cargo test --locked` for the portable matching tests. On Windows this also opens a temporary WPF fixture and checks the live Save and filename controls before and after moving and resizing the test window. On a Windows desktop run the fixture above, then try a blank Notepad window and its Save As dialog. Inspect the editor, file name field and Save button individually. Record unsupported controls as failures. A successful build alone cannot verify desktop behaviour.
-
-MIT licensed. See [LICENSE](LICENSE).
+The portable workflow downloads and checks a pinned Microsoft runtime, creates a ZIP and SHA-256 file, then starts the extracted program before and after moving it. The ZIP is unsigned. Source is MIT licensed. Third-party components retain their own terms.

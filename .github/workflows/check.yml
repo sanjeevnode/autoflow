@@ -1,26 +1,36 @@
-name: Windows inspector
+name: AutoFlow Windows
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   check:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
-      - run: rustup toolchain install 1.89.0 --profile minimal --component rustfmt
-      - run: cargo +1.89.0 fmt --check
-      - run: cargo +1.89.0 test --locked
-      - run: cargo +1.89.0 build --release --locked
-      - run: target/release/autoflow.exe --help
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci && npm run build
+      - run: rustup toolchain install 1.101.0 --profile minimal --component rustfmt
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: windows-x64-1.101.0-${{ hashFiles('Cargo.lock') }}
+      - run: cargo +1.101.0 fmt --check
+      - run: cargo +1.101.0 test --locked -- --nocapture
+      - run: cargo +1.101.0 build --locked --release --features gui
+      - run: ./scripts/portable.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: autoflow-inspector-windows-x64
+          name: AutoFlow-windows-x64
+          compression-level: 0
           path: |
-            target/release/autoflow.exe
-            tests/fixture.ps1
-            LICENSE
-            README.md
+            AutoFlow-*.zip
+            AutoFlow-*.sha256

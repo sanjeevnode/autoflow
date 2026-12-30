@@ -1,5 +1,10 @@
+#![cfg_attr(all(windows, feature = "gui"), windows_subsystem = "windows")]
+#[cfg(all(windows, feature = "gui"))]
+mod app;
 #[cfg(windows)]
 mod desktop;
+#[cfg(any(windows, test))]
+mod flow;
 use serde::{Deserialize, Serialize};
 use std::{env, fs, process::ExitCode};
 
@@ -73,6 +78,10 @@ fn run() -> Result<()> {
     Ok(())
 }
 fn main() -> ExitCode {
+    #[cfg(all(windows, feature = "gui"))]
+    if env::args_os().len() == 1 {
+        return app::start();
+    }
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
