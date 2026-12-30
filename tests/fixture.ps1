@@ -9,9 +9,9 @@ Add-Type -AssemblyName PresentationFramework
     <TextBlock DockPanel.Dock="Top" FontSize="22" Margin="0,0,0,14">Inspection fixture</TextBlock>
     <StackPanel DockPanel.Dock="Bottom">
       <CheckBox Name="Duplicate" Margin="0,8">Show duplicate Save button</CheckBox>
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <StackPanel Name="Actions" Orientation="Horizontal" HorizontalAlignment="Right">
         <Button Name="Extra" AutomationProperties.AutomationId="SaveFile"
-                Visibility="Collapsed" Width="100" Height="34" Margin="8,0">Save</Button>
+                Width="100" Height="34" Margin="8,0">Save</Button>
         <Button Name="Save" AutomationProperties.AutomationId="SaveFile"
                 Width="100" Height="34">Save</Button>
       </StackPanel>
@@ -28,8 +28,10 @@ Add-Type -AssemblyName PresentationFramework
 $window = [Windows.Markup.XamlReader]::Load([System.Xml.XmlNodeReader]::new($markup))
 $extra = $window.FindName('Extra')
 $duplicate = $window.FindName('Duplicate')
-$duplicate.Add_Checked({ $extra.Visibility = 'Visible' })
-$duplicate.Add_Unchecked({ $extra.Visibility = 'Collapsed' })
+$actions = $window.FindName("Actions")
+$actions.Children.Remove($extra)
+$duplicate.Add_Checked({ $actions.Children.Insert(0, $extra) })
+$duplicate.Add_Unchecked({ $actions.Children.Remove($extra) })
 if ($env:AUTOFLOW_FIXTURE_TEST -eq "1") {
     $window.Left = 10
     $window.Top = 10

@@ -10,7 +10,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: rustup toolchain install 1.89.0 --profile minimal --component rustfmt
       - run: cargo +1.89.0 fmt --check
       - run: cargo +1.89.0 test --locked
