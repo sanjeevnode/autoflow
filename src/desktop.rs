@@ -1,4 +1,6 @@
-//! Read-only UI Automation. Never request edit values or window titles.
+//! Windows control discovery. Edit values are never read by the inspector.
+#[cfg(any(test, feature = "gui"))]
+pub mod engine;
 use super::*;
 use std::{io::Write, thread, time::Duration};
 use windows::{
@@ -187,7 +189,15 @@ mod tests {
 
     #[test]
     fn resolve_wpf_after_move_and_resize() -> Result<()> {
-        let mut fixture=Fixture(Command::new("powershell.exe")
+        let out = std::env::temp_dir().join(format!(
+            "af-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_nanos()
+        ));
+        fs::create_dir(&out)?;
+        let mut fixture=Fixture(Command::new("powershell.exe").env("AUTOFLOW_TEST_DIR",&out)
             .args(["-NoProfile","-NonInteractive","-STA","-Command",
             "$env:AUTOFLOW_FIXTURE_TEST='1'; & ([scriptblock]::Create((Get-Content -Raw tests/fixture.ps1)))"])
             .stdout(Stdio::piped()).spawn()?);
@@ -247,6 +257,67 @@ mod tests {
                 assert_ne!(rect, previous);
                 previous = rect;
             }
+            use crate::flow::{init, library, Flow};
+            let root = ui.ElementFromHandle(hwnd)?;
+            let mut f = Flow {
+                version: 1,
+                name: "WPF transfer".into(),
+                steps: vec![],
+            };
+            for target in [edit, save] {
+                let el =
+                    engine::resolve(&ui, &root, target, pid, target)?.ok_or("Missing control")?;
+                f.steps.push(engine::record_control(&el, target, pid)?)
+            }
+            let db = rusqlite::Connection::open_in_memory()?;
+            init(&db)?;
+            library(&db, "save", 0, Some(f))?;
+            let mut saved: Flow =
+                serde_json::from_value(library(&db, "list", 0, None)?["flows"][0]["flow"].clone())?;
+            let flags = engine::Flags::default();
+            let mut times = Vec::new();
+            for i in 0..30 {
+                if i >= 10 {
+                    MoveWindow(
+                        hwnd,
+                        20 + i * 3,
+                        20 + i * 2,
+                        if i >= 20 { 480 + i * 4 } else { 650 },
+                        if i >= 20 { 330 + i * 2 } else { 420 },
+                        true,
+                    )?;
+                    thread::sleep(Duration::from_millis(100));
+                }
+                let name = format!("trial-{i}");
+                let root = ui.ElementFromHandle(hwnd)?;
+                saved.steps[0].value = name.clone();
+                saved.validate(true)?;
+                for step in &saved.steps {
+                    let target = &step.target;
+                    let start = std::time::Instant::now();
+                    let el = engine::resolve(&ui, &root, target, pid, target)?
+                        .ok_or("Target missing")?;
+                    times.push(start.elapsed().as_millis());
+                    engine::dispatch(&el, step, || flags.check())?;
+                }
+                let path = out.join(format!("{name}.txt"));
+                for _ in 0..100 {
+                    if fs::read_to_string(&path).ok().as_ref() == Some(&name) {
+                        break;
+                    }
+                    thread::sleep(Duration::from_millis(20))
+                }
+                assert_eq!(fs::read_to_string(&path)?, name);
+                fs::remove_file(path)?;
+            }
+            fs::remove_dir(out)?;
+            times.sort();
+            println!(
+                "30 verified file writes. Control lookup p95 {} ms",
+                times[56]
+            );
+            flags.stop.store(true, std::sync::atomic::Ordering::SeqCst);
+            assert!(flags.check().is_err());
         }
         Ok(())
     }
