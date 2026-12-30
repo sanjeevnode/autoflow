@@ -129,7 +129,7 @@ pub fn library(c: &Connection, op: &str, id: i64, flow: Option<Flow>) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn demo() -> Flow {
+    pub(super) fn demo() -> Flow {
         Flow {
             version: 1,
             name: "Demo".into(),
@@ -180,4 +180,40 @@ mod tests {
         f.steps[1].target.executable = "elsewhere".into();
         assert!(f.validate(true).is_err())
     }
+}
+
+#[test]
+fn storage_survives_relocation() -> Result<()> {
+    let path = std::env::temp_dir().join(format!(
+        "autoflow-{}-{}.sqlite",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos()
+    ));
+    let dest = path.with_extension("moved.sqlite");
+    {
+        let c = Connection::open(&path)?;
+        init(&c)?;
+        let mut f = tests::demo();
+        f.steps[0].prompt = false;
+        let id = library(&c, "save", 0, Some(f.clone()))?.as_i64().unwrap();
+        f.name = "Renamed".into();
+        library(&c, "save", id, Some(f.clone()))?;
+        library(&c, "save", 0, Some(f))?;
+        c.execute("INSERT INTO runs(outcome) VALUES('Completed')", [])?;
+    }
+    fs::rename(path, &dest)?;
+    {
+        let c = Connection::open(&dest)?;
+        init(&c)?;
+        let v = library(&c, "list", 0, None)?;
+        assert_eq!(v["flows"].as_array().unwrap().len(), 2);
+        assert_eq!(v["flows"][1]["flow"]["name"], "Renamed");
+        assert_eq!(v["runs"][0][1], "Completed");
+        library(&c, "clear", 0, None)?;
+        assert_eq!(library(&c, "list", 0, None)?["runs"], json!([]));
+    }
+    fs::remove_file(dest)?;
+    Ok(())
 }

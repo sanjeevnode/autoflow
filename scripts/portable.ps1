@@ -28,7 +28,7 @@ foreach ($i in 1,2) {
             $p.Refresh()
             if ($p.HasExited) { throw "Unexpected exit $($p.ExitCode)" }
             $runtime = Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $check 'runtime\msedgewebview2.exe') }
-            if ($runtime -and (Test-Path "$check/data/workflows.sqlite") -and $p.MainWindowTitle -like 'AutoFlow*') { break }
+            if ($runtime -and (Test-Path "$check/data/workflows.sqlite") -and $p.MainWindowTitle -eq 'AutoFlow - Local workspace') { break }
         }
         if ($n -eq 60) { throw 'Application did not start with its bundled WebView2 runtime' }
         Write-Host "Launch $i passed after $($n+1) half-second polls"

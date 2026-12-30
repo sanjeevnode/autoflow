@@ -17,13 +17,18 @@ struct App {
 
 #[tauri::command]
 fn library(
+    window: tauri::WebviewWindow,
     state: tauri::State<App>,
     op: String,
     id: i64,
     flow: Option<Flow>,
 ) -> std::result::Result<Value, String> {
     let c = Connection::open(&state.db).map_err(|e| e.to_string())?;
-    flow::library(&c, &op, id, flow).map_err(|e| e.to_string())
+    let result = flow::library(&c, &op, id, flow).map_err(|e| e.to_string())?;
+    if op == "list" {
+        let _ = window.set_title("AutoFlow - Local workspace");
+    }
+    Ok(result)
 }
 
 #[tauri::command]
@@ -88,7 +93,8 @@ fn session(
         let mut logged = true;
         if op == "run" {
             let summary = format!(
-                "{} · {index}/{} steps",
+                "{} · {} · {index}/{} steps",
+                f.name,
                 if success { "Completed" } else { "Stopped" },
                 f.steps.len()
             );

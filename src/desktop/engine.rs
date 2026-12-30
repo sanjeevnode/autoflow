@@ -71,13 +71,18 @@ impl Banner {
             )?))
         }
     }
-    fn show(&self, msg: &str) {
+    fn pump(&self) {
         unsafe {
-            let _ = SetWindowTextW(self.0, &HSTRING::from(msg));
             let mut event = MSG::default();
             while PeekMessageW(&mut event, Some(self.0), 0, 0, PM_REMOVE).as_bool() {
                 DispatchMessageW(&event);
             }
+        }
+    }
+    fn show(&self, msg: &str) {
+        unsafe {
+            let _ = SetWindowTextW(self.0, &HSTRING::from(msg));
+            self.pump()
         }
     }
 }
@@ -257,24 +262,34 @@ impl Session {
             };
             let c = describe(&el, &scope, self.pid)?
                 .ok_or("Protected or unsupported target. Review recorded steps.")?;
-            let action = if shortcut {
-                Action::SaveAs
-            } else {
-                match c.target.role {
-                    50004 | 50030 => Action::Fill,
-                    50000 | 50011 => Action::Invoke,
-                    _ => return Err("Unsupported control type".into()),
-                }
-            };
-            Ok(Step {
-                target: c.target,
-                prompt: action == Action::Fill,
-                action,
-                value: String::new(),
-                timeout: 10,
-            })
+            Self::step(c, shortcut)
         }
     }
+    fn step(c: Candidate, shortcut: bool) -> Result<Step> {
+        let action = if shortcut {
+            Action::SaveAs
+        } else {
+            match c.target.role {
+                50004 | 50030 => Action::Fill,
+                50000 | 50011 => Action::Invoke,
+                _ => return Err("Unsupported control type".into()),
+            }
+        };
+        Ok(Step {
+            target: c.target,
+            prompt: action == Action::Fill,
+            action,
+            value: String::new(),
+            timeout: 10,
+        })
+    }
+}
+#[cfg(test)]
+pub(super) fn record_control(el: &IUIAutomationElement, scope: &Target, pid: u32) -> Result<Step> {
+    Session::step(
+        describe(el, scope, pid)?.ok_or("Unsupported control")?,
+        false,
+    )
 }
 pub fn work(
     kind: &str,
@@ -321,6 +336,7 @@ pub fn work(
                 report(n, &text);
                 shown = text
             }
+            banner.pump();
             let keys = [
                 down(VK_LBUTTON),
                 down(VK_F8),
@@ -368,12 +384,14 @@ pub fn work(
             if flags.pause.load(Ordering::SeqCst) {
                 banner.show("Paused    |    F9 resume    Esc stop");
                 while flags.pause.load(Ordering::SeqCst) {
+                    banner.pump();
                     flags.check()?;
                     thread::sleep(Duration::from_millis(25))
                 }
                 until = Instant::now() + Duration::from_secs(s.timeout as u64);
                 banner.show(&msg);
             }
+            banner.pump();
             if Instant::now() >= until {
                 return Err("Timed out. Check the target and last result.".into());
             }
@@ -396,7 +414,13 @@ pub fn work(
                             }
                             let c = describe(&el, &scope, sess.pid)?.ok_or("Control changed")?;
                             locate(&s.target, &[c])?;
-                            Ok(())
+                            if sess.active()? != h
+                                || flags.pause.load(Ordering::SeqCst)
+                                || Instant::now() >= until
+                            {
+                                return Err("Window or session state changed".into());
+                            }
+                            flags.check()
                         };
                         if kind == "highlight" {
                             guard()?;
@@ -422,4 +446,42 @@ pub fn work(
         thread::sleep(Duration::from_millis(175));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn cancelled_lookup_cannot_dispatch() {
+        let flags = Flags::default();
+        let worker = flags.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let job = thread::spawn(move || {
+            rx.recv().unwrap();
+            worker.check().is_ok()
+        });
+        flags.stop.store(true, Ordering::SeqCst);
+        tx.send(()).unwrap();
+        assert!(!job.join().unwrap());
+    }
+    #[test]
+    fn edit_placeholder_never_contains_input() -> Result<()> {
+        let item = Candidate {
+            target: Target {
+                version: 1,
+                executable: "demo.exe".into(),
+                role: 50004,
+                window_class: "Test".into(),
+                automation_id: "Filename".into(),
+                label: String::new(),
+            },
+            rect: [1, 2, 3, 4],
+            visible: true,
+            enabled: true,
+        };
+        let step = Session::step(item, false)?;
+        assert_eq!(step.action, Action::Fill);
+        assert!(step.prompt && step.value.is_empty());
+        Ok(())
+    }
 }

@@ -257,7 +257,23 @@ mod tests {
                 assert_ne!(rect, previous);
                 previous = rect;
             }
-            use crate::flow::{Action, Step};
+            use crate::flow::{init, library, Flow};
+            let root = ui.ElementFromHandle(hwnd)?;
+            let mut f = Flow {
+                version: 1,
+                name: "WPF transfer".into(),
+                steps: vec![],
+            };
+            for target in [edit, save] {
+                let el =
+                    engine::resolve(&ui, &root, target, pid, target)?.ok_or("Missing control")?;
+                f.steps.push(engine::record_control(&el, target, pid)?)
+            }
+            let db = rusqlite::Connection::open_in_memory()?;
+            init(&db)?;
+            library(&db, "save", 0, Some(f))?;
+            let mut saved: Flow =
+                serde_json::from_value(library(&db, "list", 0, None)?["flows"][0]["flow"].clone())?;
             let flags = engine::Flags::default();
             let mut times = Vec::new();
             for i in 0..30 {
@@ -274,19 +290,15 @@ mod tests {
                 }
                 let name = format!("trial-{i}");
                 let root = ui.ElementFromHandle(hwnd)?;
-                for (target, action) in [(edit, Action::Fill), (save, Action::Invoke)] {
+                saved.steps[0].value = name.clone();
+                saved.validate(true)?;
+                for step in &saved.steps {
+                    let target = &step.target;
                     let start = std::time::Instant::now();
                     let el = engine::resolve(&ui, &root, target, pid, target)?
                         .ok_or("Target missing")?;
                     times.push(start.elapsed().as_millis());
-                    let step = Step {
-                        target: target.clone(),
-                        action,
-                        timeout: 2,
-                        prompt: false,
-                        value: name.clone(),
-                    };
-                    engine::dispatch(&el, &step, || flags.check())?;
+                    engine::dispatch(&el, step, || flags.check())?;
                 }
                 let path = out.join(format!("{name}.txt"));
                 for _ in 0..100 {

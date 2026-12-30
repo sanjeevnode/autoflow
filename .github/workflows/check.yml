@@ -34,3 +34,23 @@ jobs:
           path: |
             AutoFlow-*.zip
             AutoFlow-*.sha256
+  draft:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[draft-rc]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: AutoFlow-windows-x64
+      - name: Prepare a draft for owner review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check AutoFlow-*.sha256
+          gh release create v0.1.0-rc.1 AutoFlow-*.zip AutoFlow-*.sha256 \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
+            --title "AutoFlow 0.1.0 RC 1 · Windows x64" \
+            --notes "Extract the entire ZIP to a writable local folder. Start AutoFlow.exe. Supports attended workflows with standard Windows UI Automation controls. Review all steps before running. Test with disposable data. Includes WebView2 159.0.4402.78. Unsigned release candidate."

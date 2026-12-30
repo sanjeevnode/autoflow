@@ -2,11 +2,22 @@
   "productName": "AutoFlow",
   "version": "0.1.0-rc.1",
   "identifier": "dev.sanjeevnode.autoflow",
-  "build": {"frontendDist":"dist"},
+  "build": { "frontendDist": "dist" },
   "app": {
-    "withGlobalTauri":true,
-    "windows":[{"title":"AutoFlow","width":1080,"height":730,"minWidth":840,"minHeight":610,"center":true}],
-    "security":{"csp":"default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"}
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "AutoFlow",
+        "width": 1080,
+        "height": 730,
+        "minWidth": 840,
+        "minHeight": 610,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    }
   },
-  "bundle":{"active":false}
+  "bundle": { "active": false }
 }

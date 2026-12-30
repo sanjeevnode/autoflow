@@ -27,3 +27,11 @@ Use tests/fixture.ps1 with Windows PowerShell in STA mode for a harmless sample 
 Use Rust 1.101 MSVC, Windows build tools and Node 22. Run npm ci, npm run build, cargo test --locked and cargo build --locked --release --features gui. The default Rust build is the console inspector. Use inspect, find, scan or match with --help for syntax. The Windows tests open a temporary WPF window and verify file writes using synthetic values only.
 
 The portable workflow downloads and checks a pinned Microsoft runtime, creates a ZIP and SHA-256 file, then starts the extracted program before and after moving it. The ZIP is unsigned. Source is MIT licensed. Third-party components retain their own terms.
+
+## Why no screenshot fallback in this candidate?
+
+In a small local experiment, a browser canvas drew a custom button with no accessible button role. OpenCV template matching at a 0.92 threshold found the moved button at its original scale. At 125% scale the peak score fell to 0.524. Two identical buttons produced two perfect matches. These synthetic examples do not establish safe automatic targeting. This build stops on unsupported controls and stores no screenshots.
+
+## Release handling
+
+The Windows check uploads the tested ZIP and checksum as build artifacts. A merge to main whose message includes `[draft-rc]` also stages the candidate as an unpublished GitHub Release. The repository owner controls publication.
