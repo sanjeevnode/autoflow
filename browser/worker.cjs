@@ -53,6 +53,12 @@ async function create(
         await new Promise((r) => setTimeout(r, 100));
       page = ctx.pages()[n - 1];
       if (!page) throw new Stop("Tab was not opened");
+      // Edge exposes a new tab while its document is still about:blank.
+      await page.waitForURL(/^https?:/i, {
+        waitUntil: "domcontentloaded",
+        timeout: Math.max(1, end - Date.now()),
+      });
+      http(page.url());
       await page.bringToFront();
       return true;
     }
