@@ -1,6 +1,6 @@
 # AutoFlow
 
-An offline Windows 11 x64 desktop recorder for standard Windows UI Automation controls. This is a release candidate. Use disposable test data while evaluating it.
+An offline Windows 11 x64 desktop recorder for standard Windows UI Automation controls. Use disposable test data while evaluating it.
 
 ## Run
 
@@ -28,10 +28,12 @@ Use Rust 1.101 MSVC, Windows build tools and Node 22. Run npm ci, npm run build,
 
 The portable workflow downloads and checks a pinned Microsoft runtime, creates a ZIP and SHA-256 file, then starts the extracted program before and after moving it. The ZIP is unsigned. Source is MIT licensed. Third-party components retain their own terms.
 
-## Why no screenshot fallback in this candidate?
+## Why no screenshot fallback in this build?
 
 In a small local experiment, a browser canvas drew a custom button with no accessible button role. OpenCV template matching at a 0.92 threshold found the moved button at its original scale. At 125% scale the peak score fell to 0.524. Two identical buttons produced two perfect matches. These synthetic examples do not establish safe automatic targeting. This build stops on unsupported controls and stores no screenshots.
 
 ## Release handling
 
-The Windows check uploads the tested ZIP and checksum as build artifacts. A merge to main whose message includes `[draft-rc]` also stages the candidate as an unpublished GitHub Release. The repository owner controls publication.
+CI builds on pull requests and on main. A merge into main with the exact marker `[publish-vX.Y.Z]` matching the version in tauri.conf.json publishes a tested portable ZIP as the latest GitHub Release. Match the Cargo package version and update RELEASE.md before merging. Other merges do not publish.
+
+[Latest version and downloads](https://github.com/sanjeevnode/autoflow/releases/latest)

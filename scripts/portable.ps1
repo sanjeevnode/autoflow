@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$version = '0.1.0-rc.1'
+$version = (Get-Content tauri.conf.json -Raw | ConvertFrom-Json).version
 $zip = "AutoFlow-v$version-windows-x64-portable.zip"
 $source = 'https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/bedba21e-005c-4139-81c2-3d01146d4940/Microsoft.WebView2.FixedVersionRuntime.159.0.4402.78.x64.cab'
 $expected = 'd54077f554cd2c9091184320396a4264dc21507c21c5985b487287ab9840682a'
