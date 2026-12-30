@@ -15,12 +15,12 @@ Use tests/fixture.ps1 with Windows PowerShell in STA mode for a harmless sample 
 
 ## Limits
 
-- One foreground application and its same-process owned dialogs. Different windows of one class can expose identical controls. Verify the intended window before replay.
+- Desktop mode supports one foreground application and its same-process owned dialogs. Different windows of one class can expose identical controls. Verify the intended window before replay.
 - Supports identifiable buttons and menu items with Invoke, fields with writable Value, a Ctrl+Shift+S shortcut, waiting for a target and checking for a newly created local file. Verify file checks existence. The application does not prove the business outcome of a button click. Use an explicit checkpoint.
-- The recorder samples clicks and the supported shortcut. Very brief clicks, disappearing controls, custom canvases, browser pages and some rich text editors may be missed or unsupported. Review every step. No unattended execution, arbitrary commands or image matching.
+- The recorder samples clicks and the supported shortcut. Very brief clicks, disappearing controls, custom canvases, browser pages and some rich text editors may be missed or unsupported. Review every step. No arbitrary shell commands or image matching.
 - An error stops dispatch. Check the application before retrying a step. An operation already sent cannot be undone. A stalled UI Automation provider may delay the return to the editor.
 - Storage is local and unencrypted. Button labels, executable paths and explicitly saved text can be private. Keep data/ private. Never use passwords, OTPs, financial actions or destructive workflows.
-- The Windows build includes a fixed Microsoft WebView2 runtime. Update it with the application. No installation, account, Python, Node or network is required at runtime.
+- The Windows build includes a fixed Microsoft WebView2 runtime. Update it with the application. No account, Python or separate Node installation is required.
 
 ## Development
 
@@ -37,3 +37,30 @@ In a small local experiment, a browser canvas drew a custom button with no acces
 CI builds on pull requests and on main. A merge into main with the exact marker `[publish-vX.Y.Z]` matching the version in tauri.conf.json publishes a tested portable ZIP as the latest GitHub Release. Match the Cargo package version and update RELEASE.md before merging. Other merges do not publish.
 
 [Latest version and downloads](https://github.com/sanjeevnode/autoflow/releases/latest)
+
+## Browser workflows
+
+Select **Browser workflow** and enter a full HTTP or HTTPS address. Add actions with **Add step**. Use a single CSS selector, such as `#search`, for each control. Choose **Fill web field** and supply the search term. Then add **Click** on `button[type=submit]` and **Wait for control** on a result. Use **Verify text** to require a substring of visible text. **Select option** takes an option value. **Switch tab** counts open tabs starting at 1. For a **Download file** step choose a clickable download control. PDFs, CSV, XLSX, TXT, JSON, PNG and JPEG files go into data/downloads with unique filenames.
+
+The browser module uses Playwright in a dedicated Microsoft Edge session. Each run starts empty and closes at the end. Open tabs, cookies and logins from your usual profile are not reused. Browser steps are configured manually. Password, file and OTP fields are unsupported. Never put credentials in URLs or values. Use a trusted site. The app includes the Node runtime. Browser workflows require Microsoft Edge, and external sites require network access. Desktop automation remains local.
+
+## Loops and decisions
+
+Use **Add step** to append a Repeat, If, Else or End. Reorder steps with the arrows. Desktop conditions inherit the currently selected target. Browser conditions take a selector. If available tests the current state immediately. If text contains checks for a substring. Else is optional. Close every If and Repeat with End. Example sequence for a local web form:
+
+1. Open URL.
+2. Repeat 3 times.
+3. If available on `#row-{{index}}`.
+4. Click `#row-{{index}}`.
+5. Else.
+6. Wait for control on `#fallback`.
+7. End block.
+8. End block.
+
+The loop index starts at 1 and refers to the innermost loop. Bounds are 100 repeats per block, 8 levels and 1,000 expanded instructions per run. Invalid blocks fail before dispatch. Run a complete browser or structured workflow from its first step.
+
+## Scheduled runs
+
+Save a workflow and choose **Schedule**. Select a local time and Once, Daily or Weekly. Scheduled runs do not request confirmation again. Inputs must have saved values. Saving a changed workflow disables the schedule. To cancel manually, open **Scheduled** and choose **Disable schedule**. Keep the app open, the PC awake and the session unlocked. For desktop runs keep the intended window in front. If busy, asleep or closed for over one minute past the due time, AutoFlow skips that occurrence and records a missed run on the next check. No system service is installed.
+
+For development, copy node.exe and the playwright-core package into the browser folder as shown in scripts/portable.ps1. CI tests a local HTTP fixture with Edge before packaging and again from the extracted ZIP.

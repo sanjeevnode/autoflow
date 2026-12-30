@@ -1,11 +1,11 @@
 ## Windows 11 x64 · Portable
 
-Download **AutoFlow-v0.1.0-windows-x64-portable.zip** below. Extract the whole folder to a writable location and open **AutoFlow.exe**. Keep the runtime folder beside the executable.
+Download **AutoFlow-v0.2.0-windows-x64-portable.zip**, extract the complete folder and launch **AutoFlow.exe**. Keep the runtime and browser folders together. To upgrade, close AutoFlow, back up your data folder and copy it beside the new EXE.
 
-- Record supported Windows controls and replay after moving or resizing the window.
-- Review and reorder steps, enter text at run time and verify a new file.
-- Save workflows and run history locally. The WebView2 runtime is bundled.
+### New in v0.2.0
 
-**F9** pauses or resumes, **F10** finishes recording and **Esc** stops a session.
+- **Browser workflows** open a dedicated Microsoft Edge session. Navigate, click, fill fields, select options, check visible text, switch tabs and download supported files.
+- **Loops and conditions** work in desktop and browser workflows. Repeat up to 100 times, use `{{index}}` in values and branch with If, Else and End.
+- **Schedules** run once, daily or weekly in local time while AutoFlow is open. Keep Windows awake and unlocked. Desktop runs require the intended window in front.
 
-This unsigned first release supports one foreground desktop application at a time. Review actions before running. Keep the data folder private. Use the SHA-256 file to check your download.
+Review steps before enabling a schedule. A scheduled run starts automatically. Edits disable its schedule. Avoid sensitive inputs. The app is unsigned. No separate Node installation is required. Online sites need internet and the browser module requires Microsoft Edge. See the README for examples and limitations.

@@ -193,7 +193,7 @@ pub(super) fn dispatch(
                 }
             }
             Action::Wait => guard()?,
-            Action::VerifyFile => return Err("Expected a UI action".into()),
+            _ => return Err("Expected a UI action".into()),
         }
     }
     Ok(())
@@ -299,7 +299,10 @@ pub fn work(
 ) -> Result<()> {
     let recording = kind == "record" || kind == "pick";
     if !recording {
-        f.validate(kind != "highlight")?
+        f.validate(kind != "highlight")?;
+        if f.steps[0].web() {
+            return super::browser::run(f, flags, report);
+        }
     }
     unsafe {
         CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
@@ -364,16 +367,27 @@ pub fn work(
     if f.steps[0].target.executable != sess.exe {
         return Err("Wrong application".into());
     }
-    for s in &f.steps {
+    let plan = crate::program::compile(f)?;
+    for inst in &plan {
+        let s = &inst.step;
         if s.action == Action::VerifyFile && std::path::Path::new(&s.value).try_exists()? {
             return Err("Expected output already exists. Choose a fresh path.".into());
         }
     }
-    for (i, s) in f.steps.iter().enumerate() {
+    let mut pc = 0;
+    while pc < plan.len() {
+        let inst = &plan[pc];
+        let i = inst.source;
+        let s = &inst.step;
+        if s.action == Action::Else {
+            pc = inst.jump;
+            continue;
+        }
+        pc += 1;
         let msg = format!(
             "Step {} / {}    {:?}    |    F9 pause    Esc stop",
-            i + 1,
-            f.steps.len(),
+            pc,
+            plan.len(),
             s.action
         );
         report(i, &msg);
@@ -402,6 +416,33 @@ pub fn work(
                 }
             } else {
                 let (root, scope) = sess.scope(h)?;
+                if matches!(s.action, Action::IfPresent | Action::IfText) {
+                    let candidate = if scope.window_class == s.target.window_class {
+                        resolve(&sess.ui, &root, &scope, sess.pid, &s.target)?
+                    } else {
+                        None
+                    };
+                    let yes = match candidate {
+                        None => false,
+                        Some(el) if s.action == Action::IfText => unsafe {
+                            if el.CurrentIsPassword()?.as_bool() {
+                                return Err("Protected control".into());
+                            }
+                            if matches!(s.target.role, 50004 | 50030) {
+                                let field: IUIAutomationValuePattern =
+                                    el.GetCurrentPatternAs(UIA_ValuePatternId)?;
+                                field.CurrentValue()?.to_string().contains(&s.value)
+                            } else {
+                                el.CurrentName()?.to_string().contains(&s.value)
+                            }
+                        },
+                        Some(_) => true,
+                    };
+                    if !yes {
+                        pc = inst.jump
+                    }
+                    break;
+                }
                 if scope.window_class == s.target.window_class {
                     if let Some(el) = resolve(&sess.ui, &root, &scope, sess.pid, &s.target)? {
                         let guard = || -> Result<()> {
@@ -445,6 +486,7 @@ pub fn work(
         report(i + 1, "Step completed");
         thread::sleep(Duration::from_millis(175));
     }
+    report(f.steps.len(), "Workflow completed");
     Ok(())
 }
 

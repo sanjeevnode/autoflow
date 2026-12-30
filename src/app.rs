@@ -32,6 +32,22 @@ fn library(
 }
 
 #[tauri::command]
+fn calendar(
+    state: tauri::State<App>,
+    op: String,
+    id: i64,
+    due: i64,
+    days: i32,
+) -> std::result::Result<Value, String> {
+    let mut c = Connection::open(&state.db).map_err(|e| e.to_string())?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_secs() as i64;
+    crate::schedule::command(&mut c, &op, id, due, days, now).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn session(
     state: tauri::State<App>,
     op: String,
@@ -115,7 +131,7 @@ fn launch() -> Result<()> {
     flow::init(&Connection::open(&db)?)?;
     // Set process environment before creating any worker or webview.
     env::set_var("WEBVIEW2_USER_DATA_FOLDER", data.join("profile"));
-    env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS","--disable-background-networking --disable-component-update --disable-sync --disable-features=msEdgeShoppingAssistant");
+    env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS","--disable-background-timer-throttling --disable-background-networking --disable-component-update --disable-sync --disable-features=msEdgeShoppingAssistant");
     let runtime = base.join("runtime");
     if runtime.join("msedgewebview2.exe").exists() {
         env::set_var("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", runtime)
@@ -127,7 +143,7 @@ fn launch() -> Result<()> {
             db,
             job: Mutex::new(None),
         })
-        .invoke_handler(tauri::generate_handler![library, session])
+        .invoke_handler(tauri::generate_handler![library, session, calendar])
         .run(tauri::generate_context!())?;
     Ok(())
 }

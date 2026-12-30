@@ -1,5 +1,7 @@
 //! Windows control discovery. Edit values are never read by the inspector.
 #[cfg(any(test, feature = "gui"))]
+mod browser;
+#[cfg(any(test, feature = "gui"))]
 pub mod engine;
 use super::*;
 use std::{io::Write, thread, time::Duration};
